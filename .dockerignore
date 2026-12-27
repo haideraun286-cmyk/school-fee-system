@@ -1,0 +1,12 @@
+.git
+.env
+*.sqlite3
+__pycache__/
+*.pyc
+id_cards/
+barcodes/
+qr_codes/
+media/
+bulk_photos/
+venv/
+.venv/
