@@ -1,0 +1,113 @@
+diff --git a/schoolsystem/settings.py b/schoolsystem/settings.py
+index 7f7a1f2..a4785fb 100644
+--- a/schoolsystem/settings.py
++++ b/schoolsystem/settings.py
+@@ -124,7 +124,7 @@ AUTH_PASSWORD_VALIDATORS = [
+ 
+ LANGUAGE_CODE = 'en-us'
+ 
+-TIME_ZONE = 'UTC'
++TIME_ZONE = 'Asia/Karachi'
+ 
+ USE_I18N = True
+ 
+diff --git a/students/urls.py b/students/urls.py
+index dd5621e..91a3889 100644
+--- a/students/urls.py
++++ b/students/urls.py
+@@ -3,6 +3,7 @@ from . import views
+ 
+ urlpatterns = [
+     path('', views.gate, name='gate'),
++    path('api/stats/', views.gate_stats_api, name='gate_stats_api'),
+     path('scan/<str:student_id>/', views.scan_student, name='scan_student'),
+     path('cashier/', views.cashier, name='cashier'),
+     path('attendance/<str:student_id>/', views.mark_attendance, name='mark_attendance'),
+diff --git a/students/views.py b/students/views.py
+index 50ab854..891e24d 100644
+--- a/students/views.py
++++ b/students/views.py
+@@ -153,7 +153,7 @@ def change_password_view(request):
+ 
+ 
+ def gate(request):
+-    today = timezone.now().date()
++    today = timezone.localdate()
+     total_students = Student.objects.count()
+     checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()
+     return render(request, 'students/gate.html', {
+@@ -162,7 +162,7 @@ def gate(request):
+     })
+ 
+ def gate_stats_api(request):
+-    today = timezone.now().date()
++    today = timezone.localdate()
+     total_students = Student.objects.count()
+     checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()
+     return JsonResponse({
+@@ -174,9 +174,17 @@ def scan_student(request, student_id):
+     run_monthly_fee_reset()
+     try:
+         student = Student.objects.get(student_id=student_id)
+-        fee = Fee.objects.get(student=student)
+-        
+-        today = timezone.now().date()
++        today = timezone.localdate()
++
++        # Students added outside the admin panel (e.g. Django /admin/) have no Fee row yet.
++        fee, _ = Fee.objects.get_or_create(
++            student=student,
++            defaults={
++                'amount_due': settings.FEE_STRUCTURE.get(student.class_name, 0),
++                'due_date': today,
++                'status': 'Unpaid',
++            },
++        )
+         
+         # Only mark attendance if not already marked today
+         already_marked = Attendance.objects.filter(
+@@ -277,7 +285,7 @@ def mark_attendance(request, student_id):
+     
+ @cashier_required
+ def attendance_report(request):
+-    today = timezone.now().date()
++    today = timezone.localdate()
+     
+     classes = Student.objects.values_list('class_name', flat=True).distinct().order_by('class_name')
+     
+@@ -337,7 +345,7 @@ def upload_students(request):
+                 Fee.objects.create(
+                     student=student,
+                     amount_due=0,
+-                    due_date=timezone.now().date(),
++                    due_date=timezone.localdate(),
+                     status='Unpaid'
+                 )
+                 created += 1
+@@ -378,7 +386,7 @@ def reset_fees(request):
+                 fee.amount_due = monthly_fee
+                 fee.status = 'Unpaid'
+             
+-            fee.due_date = timezone.now().date().replace(day=5)
++            fee.due_date = timezone.localdate().replace(day=5)
+             fee.deffered_date = None
+             fee.save()
+             
+@@ -387,7 +395,7 @@ def reset_fees(request):
+             Fee.objects.create(
+                 student=student,
+                 amount_due=monthly_fee,
+-                due_date=timezone.now().date().replace(day=5),
++                due_date=timezone.localdate().replace(day=5),
+                 status='Unpaid'
+             )
+         
+@@ -530,7 +538,7 @@ def admin_panel(request):
+         date_of_birth = request.POST.get('date_of_birth') or None
+         address = request.POST.get('address', '').strip()
+         fee_amount = request.POST.get('fee_amount', 0)
+-        due_date = request.POST.get('due_date') or timezone.now().date()
++        due_date = request.POST.get('due_date') or timezone.localdate()
+         photo = request.FILES.get('photo')
+ 
+         student = Student.objects.filter(student_id=student_id).first()
