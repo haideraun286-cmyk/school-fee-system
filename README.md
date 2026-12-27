@@ -139,13 +139,12 @@ Generated from `static/template.png`. Text and photo positions are in the `COORD
 - **Admin** (superuser, staff, or in the `Admin` group): everything, including upload, ID cards and the admin panel. Create admins with `createsuperuser`.
 - **Cashier**: the cashier panel, attendance report and fee updates.
 - The **gate screen and scan endpoint need no login**, so anyone who can reach the server can open them.
-- The app auto-creates a `cashier` user on the login page. **Its password is hard-coded in `students/views.py`. Change it immediately after the first login, or remove that code before going live.**
+- Create cashier accounts with `python manage.py create_cashier <username>` (add `docker compose exec web` in front if you run in Docker). You type a temporary password at the prompt, and the cashier must change it at first login. No default passwords exist in the code.
 
 ## Known issues / to-do
 
 These were found while reviewing the code and are **not** fixed yet unless noted.
 
-- Hard-coded default cashier password (see above). Move it to an environment variable, or require a password change on first login.
 - `scan_student` sends the SMS on **every** scan, not just the first scan of the day. The "unpaid" message also joins two "Dear Parent," texts without a space.
 - Two fee tables (`Fee` and `FeeRecord`) can disagree: the automatic monthly reset writes `FeeRecord` only, while the manual `reset_fees` view updates `Fee`.
 - The gate screen (`/students/`) and `/students/scan/<id>/` have no login requirement. Fine on a closed school network, not on the open internet.

@@ -64,22 +64,10 @@ def cashier_required(view_func):
     return wrapper
 
 def ensure_default_accounts():
-    cashier_group, _ = Group.objects.get_or_create(name='Cashier')
-    admin_group, _ = Group.objects.get_or_create(name='Admin')
-    
-    cashier_user, created = User.objects.get_or_create(
-        username='cashier',
-        defaults={'is_staff': False, 'is_superuser': False}
-    )
-    if created:
-        cashier_user.set_password('AlHaider#Cashier2026!')
-        cashier_user.save()
-        cashier_user.groups.add(cashier_group)
-        UserProfile.objects.get_or_create(user=cashier_user, defaults={'must_change_password': False})
-    else:
-        if not cashier_user.groups.filter(name='Cashier').exists():
-            cashier_user.groups.add(cashier_group)
-        UserProfile.objects.get_or_create(user=cashier_user, defaults={'must_change_password': False})
+    """Make sure the groups exist and every superuser has a profile.
+    Cashier accounts are created with: python manage.py create_cashier <username>"""
+    Group.objects.get_or_create(name='Cashier')
+    Group.objects.get_or_create(name='Admin')
 
     for u in User.objects.filter(is_superuser=True):
         UserProfile.objects.get_or_create(user=u, defaults={'must_change_password': False})
