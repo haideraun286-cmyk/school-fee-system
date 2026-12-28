@@ -1,0 +1,31 @@
+diff --git a/students/views.py b/students/views.py
+index 50ab854..3c1dcf0 100644
+--- a/students/views.py
++++ b/students/views.py
+@@ -185,18 +185,17 @@ def scan_student(request, student_id):
+         ).exists()
+         
+ 
++        # Mark attendance and notify the parent only on the first scan of the day.
++        # Re-scanning the card just shows the student again, with no new SMS.
+         if not already_marked:
+             Attendance.objects.create(student=student, status='Present')
+-        
+-        
+-        attendance_msg = f"Dear Parent, {student.name} has arrived at Al-Haider Educational World."
+-
+-        if fee.status == 'Unpaid':
+ 
+-            attendance_msg +=f"Dear Parent, {student.name}'s fee of Rs.{fee.amount_due} is due. Please clear it. - Al-Haider"
+-        elif fee.status == 'Deferred':
+-            attendance_msg += f" Fee deferred until {fee.deffered_date}."
+-        send_sms(student.parent_phone, attendance_msg)
++            attendance_msg = f"Dear Parent, {student.name} has arrived at Al-Haider Educational World."
++            if fee.status == 'Unpaid':
++                attendance_msg += f" Fee of Rs.{fee.amount_due} is due. Please clear it. - Al-Haider"
++            elif fee.status == 'Deferred':
++                attendance_msg += f" Fee deferred until {fee.deffered_date}."
++            send_sms(student.parent_phone, attendance_msg)
+ 
+         total_students = Student.objects.count()
+         checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()

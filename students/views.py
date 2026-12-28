@@ -153,7 +153,7 @@ def change_password_view(request):
 
 
 def gate(request):
-    today = timezone.now().date()
+    today = timezone.localdate()
     total_students = Student.objects.count()
     checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()
     return render(request, 'students/gate.html', {
@@ -162,7 +162,7 @@ def gate(request):
     })
 
 def gate_stats_api(request):
-    today = timezone.now().date()
+    today = timezone.localdate()
     total_students = Student.objects.count()
     checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()
     return JsonResponse({
@@ -174,9 +174,17 @@ def scan_student(request, student_id):
     run_monthly_fee_reset()
     try:
         student = Student.objects.get(student_id=student_id)
-        fee = Fee.objects.get(student=student)
-        
-        today = timezone.now().date()
+        today = timezone.localdate()
+
+        # Students added outside the admin panel (e.g. Django /admin/) have no Fee row yet.
+        fee, _ = Fee.objects.get_or_create(
+            student=student,
+            defaults={
+                'amount_due': settings.FEE_STRUCTURE.get(student.class_name, 0),
+                'due_date': today,
+                'status': 'Unpaid',
+            },
+        )
         
         # Only mark attendance if not already marked today
         already_marked = Attendance.objects.filter(
@@ -185,18 +193,17 @@ def scan_student(request, student_id):
         ).exists()
         
 
+        # Mark attendance and notify the parent only on the first scan of the day.
+        # Re-scanning the card just shows the student again, with no new SMS.
         if not already_marked:
             Attendance.objects.create(student=student, status='Present')
-        
-        
-        attendance_msg = f"Dear Parent, {student.name} has arrived at Al-Haider Educational World."
 
-        if fee.status == 'Unpaid':
-
-            attendance_msg +=f"Dear Parent, {student.name}'s fee of Rs.{fee.amount_due} is due. Please clear it. - Al-Haider"
-        elif fee.status == 'Deferred':
-            attendance_msg += f" Fee deferred until {fee.deffered_date}."
-        send_sms(student.parent_phone, attendance_msg)
+            attendance_msg = f"Dear Parent, {student.name} has arrived at Al-Haider Educational World."
+            if fee.status == 'Unpaid':
+                attendance_msg += f" Fee of Rs.{fee.amount_due} is due. Please clear it. - Al-Haider"
+            elif fee.status == 'Deferred':
+                attendance_msg += f" Fee deferred until {fee.deffered_date}."
+            send_sms(student.parent_phone, attendance_msg)
 
         total_students = Student.objects.count()
         checked_in_today = Attendance.objects.filter(date=today, status='Present').values('student').distinct().count()
@@ -277,7 +284,7 @@ def mark_attendance(request, student_id):
     
 @cashier_required
 def attendance_report(request):
-    today = timezone.now().date()
+    today = timezone.localdate()
     
     classes = Student.objects.values_list('class_name', flat=True).distinct().order_by('class_name')
     
@@ -337,7 +344,7 @@ def upload_students(request):
                 Fee.objects.create(
                     student=student,
                     amount_due=0,
-                    due_date=timezone.now().date(),
+                    due_date=timezone.localdate(),
                     status='Unpaid'
                 )
                 created += 1
@@ -378,7 +385,7 @@ def reset_fees(request):
                 fee.amount_due = monthly_fee
                 fee.status = 'Unpaid'
             
-            fee.due_date = timezone.now().date().replace(day=5)
+            fee.due_date = timezone.localdate().replace(day=5)
             fee.deffered_date = None
             fee.save()
             
@@ -387,7 +394,7 @@ def reset_fees(request):
             Fee.objects.create(
                 student=student,
                 amount_due=monthly_fee,
-                due_date=timezone.now().date().replace(day=5),
+                due_date=timezone.localdate().replace(day=5),
                 status='Unpaid'
             )
         
@@ -530,7 +537,7 @@ def admin_panel(request):
         date_of_birth = request.POST.get('date_of_birth') or None
         address = request.POST.get('address', '').strip()
         fee_amount = request.POST.get('fee_amount', 0)
-        due_date = request.POST.get('due_date') or timezone.now().date()
+        due_date = request.POST.get('due_date') or timezone.localdate()
         photo = request.FILES.get('photo')
 
         student = Student.objects.filter(student_id=student_id).first()

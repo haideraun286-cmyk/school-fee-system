@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [
     path('', views.gate, name='gate'),
+    path('api/stats/', views.gate_stats_api, name='gate_stats_api'),
     path('scan/<str:student_id>/', views.scan_student, name='scan_student'),
     path('cashier/', views.cashier, name='cashier'),
     path('attendance/<str:student_id>/', views.mark_attendance, name='mark_attendance'),
