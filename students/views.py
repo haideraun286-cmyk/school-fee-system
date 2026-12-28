@@ -48,6 +48,20 @@ def admin_required(view_func):
         return view_func(request, *args, **kwargs)
     return wrapper
 
+def api_cashier_required(view_func):
+    """Like cashier_required, but answers with JSON (401/403) instead of redirecting,
+    so the gate screen's JavaScript can react to an expired login."""
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({'error': 'Login required'}, status=401)
+        if hasattr(request.user, 'profile') and request.user.profile.must_change_password:
+            return JsonResponse({'error': 'Password change required'}, status=401)
+        if not is_cashier_user(request.user):
+            return JsonResponse({'error': 'Not allowed'}, status=403)
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
 def cashier_required(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
@@ -152,6 +166,7 @@ def change_password_view(request):
 
 
 
+@cashier_required
 def gate(request):
     today = timezone.localdate()
     total_students = Student.objects.count()
@@ -161,6 +176,7 @@ def gate(request):
         'checked_in_today': checked_in_today,
     })
 
+@api_cashier_required
 def gate_stats_api(request):
     today = timezone.localdate()
     total_students = Student.objects.count()
@@ -170,6 +186,7 @@ def gate_stats_api(request):
         'checked_in_today': checked_in_today,
     })
 
+@api_cashier_required
 def scan_student(request, student_id):
     run_monthly_fee_reset()
     try:

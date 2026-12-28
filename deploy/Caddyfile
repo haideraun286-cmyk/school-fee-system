@@ -1,0 +1,17 @@
+# SITE_ADDRESS comes from .env:
+#   fees.example.com  -> Caddy gets a free HTTPS certificate automatically
+#   :80               -> plain HTTP on the server's IP (testing only; logins are not encrypted)
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	# uploaded student photos (Django does not serve /media when DEBUG is off)
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
+
+	# everything else (including /static, served by WhiteNoise) goes to Django
+	handle {
+		reverse_proxy web:8000
+	}
+}

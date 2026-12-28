@@ -1,0 +1,55 @@
+# Production stack for a VPS:  caddy (HTTPS, public)  ->  web (gunicorn)  ->  db (postgres)
+# Run with:  docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # no "ports:" on purpose: the database is reachable only by the web container
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+    # no "ports:" either: only Caddy talks to this container
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn schoolsystem.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: .env          # reads SITE_ADDRESS
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - media:/srv/media:ro
+      - caddy_data:/data        # keeps the HTTPS certificates between restarts
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

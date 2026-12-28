@@ -218,7 +218,10 @@
 
     function refreshStats() {
         fetch('/students/api/stats/')
-            .then(res => res.json())
+            .then(res => {
+                if (res.status === 401) { window.location.href = '/students/login/?next=/students/'; throw new Error('login expired'); }
+                return res.json();
+            })
             .then(data => {
                 if (data.total_students !== undefined) {
                     document.getElementById('counter-total').textContent = data.total_students;
@@ -243,7 +246,14 @@
         clearTimeout(resetTimer);
         
         fetch(`/students/scan/${id}/`)
-            .then(response => response.json())
+            .then(response => {
+                if (response.status === 401) {
+                    // login expired: go back to the login page, then return to the gate
+                    window.location.href = '/students/login/?next=/students/';
+                    throw new Error('Login expired, redirecting...');
+                }
+                return response.json();
+            })
             .then(data => {
                 if (data.total_students !== undefined) {
                     document.getElementById('counter-total').textContent = data.total_students;
