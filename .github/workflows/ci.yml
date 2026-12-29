@@ -66,4 +66,4 @@ jobs:
           echo "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
       - name: Deploy on the server
         run: |
-          ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} 'cd /opt/school-fee-system && git pull --ff-only && bash deploy/deploy.sh'
+          ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} 'cd /home/ubuntu/school-fee-system && git pull --ff-only && bash deploy/deploy.sh'
